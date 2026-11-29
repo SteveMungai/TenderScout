@@ -1,0 +1,45 @@
+name: law-web CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [14.x, 16.x, 18.x]
+    steps:
+     -uses: actions/checkout@v2
+
+     -name: use Node.js ${{matrix.node-version}}
+      uses: actions/setup-node@v2
+      with:
+       node-version: ${{matrix.node-version}}
+        cache: 'npm'
+
+     -name: install dependencies
+      run: npm ci
+
+     -name: run linting
+      run:npm run lint
+    
+    -name: run tests
+      run: npm test
+
+  deploy-staging:
+    needs:test
+    if : github.ref == "refs/heads/main" && github.event_name == "push"
+    runs-on: ubuntu-latest
+
+    steps:
+    -uses: actions/checkout@v2
+    -name: Deploy to staging
+      uses: some/deployment-action@v1
+      with:
+        api-key: ${{ secrets.STAGING_API_KEY }}
+        environment: staging
+

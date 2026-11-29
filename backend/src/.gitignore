@@ -1,0 +1,9 @@
+node_modules/
+.env
+!.env.example
+dist/
+server/uploads/*
+.vscode/
+npm-debug.log
+*.log
+.DS_store
