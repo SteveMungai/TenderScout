@@ -1,1 +1,97 @@
 # + kafka, kafka-exporter, prometheus, grafana
+#Start the core app: docker compose up -d
+#Start with monitoring too : docker compose --profile observability up -d
+#Stop everything: docker compose down
+
+name: tender-ai
+
+services:
+ #MongoDB (Atlas Local)
+ #Atlas local image bundles Atlas Vector search.
+
+  mongo:
+    image: mongodb/mongodb-atlas-local:latest
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-tender}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-tender_dev_pw}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+#Redis:BullMQ queues,caching,rate limiting
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+  
+  #Kafka 
+  #One node acts as both broker and controller.Two listeners are needed:
+  #Kafka:9092 -containers(server,worker,exporter)
+  #localhost:29092 -kafka CLI tools,local scripts
+  kafka:
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTOLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://kafka:9092,CONTROLLER://kafka:9093,PLAINTEXT_HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      #SINGLE NODE SO INTERNAL TOPICS WON'T BE REPLICATED ACROSS 3 BROKERS
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "29092:29092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL","/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092> /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    
+    restart: unless-stopped
+
+#API server (Express).Same image as worker
+  server:
+    build:
+      context: ./server
+    command: ["node","src/server.js"]
+    env_file: ./server/.env
+    environment:
+      MONGO_URI: mongodb://${MONGO_USER:-tender}:${MONGO_PASSWORD:-tender_dev_pw}@mongo:27017/tenderai?authSource=admin&directConnection=true
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      PORT: 4000
+    ports:
+      - "4000:4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    restart : unless-stopped
+
