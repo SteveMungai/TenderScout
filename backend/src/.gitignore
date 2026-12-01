@@ -3,7 +3,16 @@ node_modules/
 !.env.example
 dist/
 server/uploads/*
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 npm-debug.log
 *.log
 .DS_store
+*.local
+build/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+*.egg-info/
+*.egg
