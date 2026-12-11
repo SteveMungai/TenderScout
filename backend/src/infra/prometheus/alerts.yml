@@ -1,0 +1,25 @@
+groups:
+  - name: TenderAI
+    rules:
+     #A target (server/worker/exporter) stopped responding
+     - alert: TargetDown
+       expr: up==0
+       for: 2m
+       labels: {severity:critical}
+       annotations: 
+        summary: "{{$labels.job}} is down"
+      #A source has had no successful scrape in 24h(portal layout probably changed)
+      #Uses the scrape_runs_total{source,status} counter from prom-client.
+     - alert: ScraperStale
+       expr: sum by (source) (increase(scrape_runs_total{status="success"}[24h]))==0
+       for: 10m
+       labels: {severity:warning}
+       annotations:
+        summary: "No successful scrape for {{$labels.source}} in 24h"
+      #Consumers are falling behind producers
+     - alert: KafkaConsumerLagHigh
+       expr: sum by(consumergroup,topic)(kafka_consumergroup_lag)>500
+       for: 5m
+       labels: {severity:warning}
+       annotations:
+        summary: "Lag on {{$labels.topic}} for {{$labels.consumergroup}}"
