@@ -39,5 +39,45 @@ export const openapi={
     components:{
       // This is what makes the Authorize button appear.
       securitySchemes:{bearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}},  
+
+      responses:{
+        Unauthorized:{description:'Missing,invalid or expired token',content:json|(ref('Error'))},
+        Forbidden:{description:'Resource not found',content:json(ref('Error'))},
+        NotFound:{description:'Resource not found',content:json(ref('Error'))},
+        Validation:{description:'Input failed validation(see details)',content:json(ref('Error'))},
+
+      },
+
+      schemas:{
+        Error:{
+            type:'object',
+            properties:{
+                status:{type:'string',example:'error'},
+                message:{type:'string',example:'Validation failed'},
+                details:{type:'object',additionalProperties:true},
+            }
+        },
+        User:{
+            type:'object',
+            properties:{
+                _id:{type:'string'},name:{type:'string'},email:{type:'string'},
+                role:{type:'string',enum:['owner','member']},orgId:{type:'string',nullable:true},
+                isActive:{type:'boolean'},createdAt:{type:'string',format:'date-time'},
+
+                },
+            },
+            Session:envelope({data:{type:'object',properties:{user:ref('User'),accessToken:{type:'string'}}}}),
+            Organization:{
+                type:'object',
+                properties:{
+                    _id:{type:'string'},name:{type:'string'},type:{type:'string',enum:ORG_TYPES},
+                    country:{type:'string'},regions:{type:'array',items:{type:'string'}},
+                    sectors:{type:'array',items:{type:'string'}},capabilities:{type:'string'},
+                    certifications:{type:'array',items:{type:'string'}},teamSize:{type:'string'},
+                    preferences:{type:'object',additionalProperties:true},
+
+        }
+      }
+    }
     }
 }
