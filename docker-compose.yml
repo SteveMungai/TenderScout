@@ -95,3 +95,25 @@ services:
         condition: service_healthy
     restart : unless-stopped
 
+  # Worker: scrapers, extraction, matching, email digests, Kafka consumers.
+  # Separate process so slow scraping never blocks API requests.
+  worker:
+    build:
+      context: ./server
+    command: ["node","src/worker.js"]
+    env_file: ./server/.env
+    environment:
+      MONGO_URI: mongodb://${MONGO_USER:-tender}:${MONGO_PASSWORD:-tender_dev_pw}@mongo:27017/tenderai?authSource=admin&admin&directConnection=true
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      METRICS_PORT: 4001
+    depends_on:
+        mongo:
+          condition: service_healthy
+        redis:
+          condition: service_healthy
+        kafka:
+          condition: service_healthy
+
+    restart: unless-stopped
+
